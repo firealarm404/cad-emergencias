@@ -102,4 +102,21 @@ if(u)unsub=onSnapshot(query(collection(db,'alertas'),orderBy('t','desc'),limit(3
 catch(e){console.error(e);st.textContent='Error de conexión'}
 addEventListener('offline',()=>{st.textContent='Sin internet';dot.className='dot'});
 </script>
+<script>
+  document.addEventListener('DOMContentLoaded', () => {
+    if (window.Capacitor && window.Capacitor.Plugins.PushNotifications) {
+      const { PushNotifications } = window.Capacitor.Plugins;
+
+      PushNotifications.requestPermissions().then(result => {
+        if (result.receive === 'granted') {
+          PushNotifications.register();
+        }
+      });
+
+      PushNotifications.addListener('registration', (token) => {
+        alert('TOKEN: ' + token.value);
+      });
+    }
+  });
+</script>
 </body></html>
