@@ -1,0 +1,70 @@
+name: Enviar Alerta Push CAD
+
+on:
+  workflow_dispatch:
+    inputs:
+      title:
+        description: 'Título de la emergencia'
+        required: true
+        default: '🚨 Emergencia CÓNDOR'
+      body:
+        description: 'Detalle / ubicación'
+        required: true
+        default: 'Nueva alerta despachada desde el CAD'
+
+jobs:
+  send-push:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Configurar Node.js
+        uses: actions/setup-node@v4
+        with:
+          node-version: 20
+
+      - name: Instalar firebase-admin
+        run: npm install firebase-admin
+
+      - name: Leer tokens y enviar notificación
+        env:
+          FIREBASE_SERVICE_ACCOUNT: ${{ secrets.FIREBASE_SERVICE_ACCOUNT }}
+          ALERT_TITLE: ${{ github.event.inputs.title }}
+          ALERT_BODY: ${{ github.event.inputs.body }}
+        run: |
+          node -e '
+          const admin = require("firebase-admin");
+          const serviceAccount = JSON.parse(process.env.FIREBASE_SERVICE_ACCOUNT);
+          admin.initializeApp({ credential: admin.credential.cert(serviceAccount) });
+
+          async function run() {
+            const db = admin.firestore();
+            const snap = await db.collection("fcm_tokens").get();
+            const tokens = [];
+            snap.forEach(doc => {
+              const t = doc.data().token || doc.id;
+              if (t) tokens.push(t);
+            });
+
+            if (tokens.length === 0) {
+              console.log("No hay tokens en fcm_tokens");
+              return;
+            }
+
+            const res = await admin.messaging().sendEachForMulticast({
+              tokens,
+              notification: {
+                title: process.env.ALERT_TITLE,
+                body: process.env.ALERT_BODY
+              },
+              android: {
+                priority: "high",
+                notification: {
+                  channelId: "emergencias_condor",
+                  sound: "default"
+                }
+              }
+            });
+
+            console.log(`Enviadas: ${res.successCount} | Fallidas: ${res.failureCount}`);
+          }
+          run().catch(err => { console.error(err); process.exit(1); });
+          '
