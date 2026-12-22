@@ -92,6 +92,14 @@ function dispatch(){if(!D.loc)return alert('Seleccione una ubicación en el plan
 const e={id:uid(),n:++S.seq,loc:D.loc,type:D.type,sub:D.sub,pri:D.pri,desc:D.desc,units:D.units,t:Date.now(),st:'Activa',by:me.n};
 S.em.unshift(e);S.units.forEach(u=>{if(D.units.includes(u.id)){u.st='Despachada';u.k='';u.det='Hacia '+D.loc.n;if(D.loc.lat!=null)startMove(u,[D.loc.lat,D.loc.lon])}});
 log(`DESPACHO #${e.n}: ${e.type}${e.sub?' / '+e.sub:''} (${e.pri}) en ${e.loc.n}. Unidades: ${e.units.map(i=>S.units.find(u=>u.id==i)?.n).join(', ')||'ninguna'}`);
+fetch("https://condor-push.ccortesb10.workers.dev", {
+  method: "POST",
+  headers: { "Content-Type": "application/json" },
+  body: JSON.stringify({
+    title: `🚨 Emergencia #${e.n} (${e.pri})`,
+    body: `${e.type}${e.sub ? ' / ' + e.sub : ''} - ${e.loc.n}`
+  })
+}).catch(err => console.error("Error enviando push:", err));
 D={q:'',loc:null,type:'',sub:'',pri:'Media',desc:'',units:[]};render()}
 function closeEm(id){const e=S.em.find(x=>x.id==id);e.st='Cerrada';e.tc=Date.now();S.units.forEach(u=>{if(e.units.includes(u.id)&&u.k!='0-8')u.st='Disponible'});log(`CIERRE #${e.n}: ${e.type} en ${e.loc.n}`);render()}
 function emTable(){const a=act();return a.length?`<div class="tw"><table><tr><th>#</th><th>Emergencia</th><th>Ubicación</th><th>Prio.</th><th>Hora</th><th></th></tr>${a.map(e=>`<tr><td>${e.n}</td><td>${esc(e.type)}<br><span class="mu">${esc(e.sub)}</span></td><td>${esc(e.loc.n)}</td><td><span class="tag ${e.pri}">${e.pri}</span></td><td>${fmt(e.t)}</td><td><button onclick="closeEm('${e.id}')">Cerrar</button></td></tr>`).join('')}</table></div>`:'<p class="mu">Sin emergencias activas.</p>'}
